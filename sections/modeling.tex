@@ -1,0 +1,43 @@
+\section{Mathematical Formulation and Modelling}
+
+This section presents the mathematical foundation of the tendon-driven soft continuum manipulator. To develop the control architecture described in the subsequent sections, a computationally efficient initial kinematic approximation is fundamental. In this work, this is achieved by employing the Piecewise Constant Curvature (PCC) approach, which assumes that each actuated segment of the soft robot bends with uniform curvature along its length, in the absence of torsion or axial elongation \cite{webster2010design}. This assumption enables the decomposition of the manipulator kinematics into two decoupled mappings: a manipulator-specific mapping between the actuator space (e.g. tendon lenghts or pneumatic chamber pressures) and the configuration space; and a manipulator-independent mapping between the configuration space and the task space, describing the pose of the soft manipulator's end effector \cite{della2023model}.
+
+For a single segment, the configuration variable is defined as $\mathbf{q}_i = [\varphi_i, \theta_i]^T \in \mathbb{R}^2$, where $\varphi_i$ represents the bending-plane angle and $\theta_i$ the curvature angle of the segment. Under the PCC assumption, the tip position of segment $i$, expressed with respect to its own base frame, is given by
+
+\begin{equation}
+  \mathbf{p}_i(\mathbf{q}_i) = \frac{L_i}{\theta_i}
+  \begin{bmatrix}
+  \cos\varphi_i \, (1-\cos\theta_i) \\
+  \sin\varphi_i \, (1-\cos\theta_i) \\
+  \sin\theta_i
+  \end{bmatrix}
+  \label{eq:tip_position}
+\end{equation}
+
+where $L_i$ is the segment length. The corresponding orientation is obtained by composing two rotations about the local $z$-axis with the intrinsic bending rotation, $R_i(q_i) = R_z(\varphi_i)R_y(\theta_i)R_z(-\varphi_i)$, yielding the homogeneous transformation matrix that relates the base frame of the segment $i$ to its tip frame:
+\begin{equation}
+  \mathbf{T}_i(\mathbf{q}_i) =
+  \begin{bmatrix}
+  \mathbf{R}_i(\mathbf{q}_i) & \mathbf{p}_i(\mathbf{q}_i) \\
+  \mathbf{0}_{1\times 3} & 1
+  \end{bmatrix}
+  \label{eq:transformation_matrix}
+\end{equation}
+
+For a manipulator composed of $N$ independently actuated segments arranged in series, the pose of the end effector is obtained by successive composition of the individual segment transformations
+
+\begin{equation}
+\mathbf{T}(\mathbf{q}) = \mathbf{T}_1(\mathbf{q}_1)\, \mathbf{T}_2(\mathbf{q}_2) \cdots \mathbf{T}_N(\mathbf{q}_N)
+\label{eq:total_transformation}
+\end{equation}
+
+or, equivalently, by expressing the overall tip position directly in the base frame through recursive accumulation of the segment rotations. For instance, for a three-segment manipulator, the tip position is given by
+
+\begin{equation}
+\mathbf{p}_3(\mathbf{q}) = \mathbf{p}(\mathbf{q}_1) + \mathbf{R}(\mathbf{q}_1)\,\mathbf{p}(\mathbf{q}_2) + \mathbf{R}(\mathbf{q}_1)\mathbf{R}(\mathbf{q}_2)\,\mathbf{p}(\mathbf{q}_3)
+\label{eq:three_segment_tip}
+\end{equation}
+
+This formulation enables that each segment's contribution to the overall pose of the soft continuum manipulator can be evaluated independently before being propagated to the following segments, which is particularly convenient when segments differ in length, actuation type, or number of tendons.
+
+% add differential kinematics?
