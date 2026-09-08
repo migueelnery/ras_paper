@@ -1,6 +1,11 @@
 \section{Mathematical Formulation and Modelling}
+\label{sec:modelling}
 
-This section presents the mathematical foundation of the tendon-driven soft continuum manipulator. To develop the control architecture described in the subsequent sections, a computationally efficient initial kinematic approximation is fundamental. In this work, this is achieved by employing the Piecewise Constant Curvature (PCC) approach, which assumes that each actuated segment of the soft robot bends with uniform curvature along its length, in the absence of torsion or axial elongation \cite{webster2010design}. This assumption enables the decomposition of the manipulator kinematics into two decoupled mappings: a manipulator-specific mapping between the actuator space (e.g. tendon lenghts or pneumatic chamber pressures) and the configuration space; and a manipulator-independent mapping between the configuration space and the task space, describing the pose of the soft manipulator's end effector \cite{della2023model}.
+This section presents the mathematical foundation of the tendon-driven soft continuum manipulator. To develop the control architecture described in the subsequent sections, a computationally efficient initial approximation is fundamental. In this work, the continuum manipulator analytical model is achieved by employing the Piecewise Constant Curvature (PCC) approach, which assumes that each actuated segment of the robot bends with uniform curvature along its length, in the absence of torsion or axial elongation \cite{webster2010design}.
+
+\subsection{Kinematics}
+\label{sec:kinematics}
+The PCC assumption enables the decomposition of the manipulator kinematics into two decoupled mappings: a manipulator-specific mapping between the actuator space, e.g. tendon lengths or pneumatic chamber pressures, and the configuration space; and a manipulator-independent mapping between the configuration space and the task space, describing the pose of the soft manipulator's end effector \cite{della2023model}.
 
 For a single segment, the configuration variable is defined as $\mathbf{q}_i = [\varphi_i, \theta_i]^T \in \mathbb{R}^2$, where $\varphi_i$ represents the bending-plane angle and $\theta_i$ the curvature angle of the segment. Under the PCC assumption, the tip position of segment $i$, expressed with respect to its own base frame, is given by
 
@@ -40,4 +45,73 @@ or, equivalently, by expressing the overall tip position directly in the base fr
 
 This formulation enables that each segment's contribution to the overall pose of the soft continuum manipulator can be evaluated independently before being propagated to the following segments, which is particularly convenient when segments differ in length, actuation type, or number of tendons.
 
-% add differential kinematics?
+The differential kinematics, relating joint-space velocities to task-space velocities, follows directly as
+
+\begin{equation}
+\dot{\mathbf{p}}(\mathbf{q}) = \mathbf{J}(\mathbf{q})\,\dot{\mathbf{q}}
+\label{eq:jacobian}
+\end{equation}
+
+where $\mathbf{J}(\mathbf{q}) = \partial \mathbf{p}(\mathbf{q}) / \partial \mathbf{q}$ is the manipulator Jacobian. For the multi-segment case, $\mathbf{J}(\mathbf{q})$ is obtained by differentiating Eq. \eqref{eq:three_segment_tip} (or its $N$-segment generalisation) with respect to each $\mathbf{q}_i$, and it will be used in Section \ref{sec:dynamics} to relate configuration-space quantities to the generalised forces acting on the system.
+
+It is worth noting that the mapping between the configuration space and the actuator space, e.g., how variations in $\theta_i$ and $\varphi_i$ translate into changes in tendon lengths for a given routing geometry, is inherently robot-specific and depends on the number and arrangement of tendons per segment~\cite{rucker2011statics}. This mapping will be derived in Section <<add section with actuation mapping?>> once the actuation geometry of the manipulator used in this work is defined.
+
+\subsection{Dynamics}
+\label{sec:dynamics}
+
+While the kinematic model presented in Section \ref{sec:kinematics} provides a computationally efficient description of the soft manipulator's pose, it does not considers the inertial, gravitational, and viscoelastic effects of the soft manipulator, which become increasingly significant for segments of larger scale or when subject to external loading \cite{della2023model}. To capture this behaviour, the dynamic model of the manipulator can be formulated using an Euler-Lagrange approach, in which the configuration-space motion equation is defined as
+
+\begin{equation}
+\mathbf{M}(\mathbf{q})\ddot{\mathbf{q}} + \mathbf{C}(\mathbf{q},\dot{\mathbf{q}})\dot{\mathbf{q}} + \mathbf{D}(\mathbf{q})\dot{\mathbf{q}} + \mathbf{K}(\mathbf{q}) + \mathbf{G}(\mathbf{q}) = \boldsymbol{\tau}
+\label{eq:dynamics}
+\end{equation}
+
+where $\mathbf{M}(\mathbf{q})$ is the inertia matrix, $\mathbf{C}(\mathbf{q},\dot{\mathbf{q}})$ the Coriolis and centripetal matrix, $\mathbf{D}(\mathbf{q})$ the damping matrix, $\mathbf{K}(\mathbf{q})$ the elastic restoring term, $\mathbf{G}(\mathbf{q})$ the gravitational term, and $\boldsymbol{\tau}$ the vector of generalised forces applied to the system through the actuation mechanism. Each term of Eq.~\eqref{eq:dynamics} is derived below, where $s \in [0,1]$ parametrises the position along the length of each segment.
+
+\subsubsection{Inertia}
+
+The inertia matrix is obtained by integrating the contribution of each segment's Jacobian, weighted by its distributed mass, along the segment length:
+
+\begin{equation}
+\mathbf{M}(\mathbf{q}) = \sum_{i=1}^{N} \int_0^1 \mathbf{J}_i^T(\mathbf{q})\, m_i\, \mathbf{J}_i(\mathbf{q})\, \mathrm{d}s
+\label{eq:inertia}
+\end{equation}
+
+where $\mathbf{J}_i(\mathbf{q})$ is the Jacobian of segment $i$, as introduced in Section~\ref{sec:kinematics}, and $m_i$ denotes the mass distribution along segment $i$.
+
+\subsubsection{Coriolis and centripetal effects}
+
+The Coriolis and centripetal matrix $\mathbf{C}(\mathbf{q},\dot{\mathbf{q}})$ is obtained from the partial derivatives of the inertia matrix $\mathbf{M}(\mathbf{q})$ with respect to the configuration variables, following the standard Christoffel-symbol formulation used in Euler-Lagrange dynamics~\cite{siciliano2009robotics}.
+
+\subsubsection{Damping and stiffness}
+
+The damping matrix $\mathbf{D}(\mathbf{q})$ and the stiffness term $\mathbf{K}(\mathbf{q})$ represent the viscoelastic characteristic intrinsic to the material composing the manipulator. Both are modelled as diagonal matrices, under the assumption that the localised damping and stiffness coefficients remain approximately constant along the length of each segment. The stiffness term is derived from the elastic potential energy stored in the deformed body, while the damping term captures the dissipative effects associated with the viscoelastic response of the material.
+
+\begin{equation}
+\mathbf{K}(\mathbf{q}) = \frac{\partial U_K}{\partial \mathbf{q}} = \frac{\partial}{\partial \mathbf{q}_i}\sum_{i=1}^{N}\int_0^1 U_{K,i}\, \mathrm{d}s = \operatorname{diag}(k(q_i)) q)
+\label{eq:stiffness}
+\end{equation}
+
+\begin{equation}
+\mathbf{D}(\mathbf{q},\mathbf{\dot{q}}) = \operatorname{diag}(d(q_i, \dot{q}))
+\label{eq:damping}
+\end{equation}
+
+where $U_{K,i} = \frac{1}{2}k_i \mathbf{q}^2$ is the elastic potential energy of segment $i$.
+
+\subsubsection{Gravity}
+
+The gravitational term is obtained from the gradient of the total gravitational potential energy of the manipulator with respect to the configuration variables:
+
+\begin{equation}
+\mathbf{G}(\mathbf{q}) = \frac{\partial U_G}{\partial \mathbf{q}} = \frac{\partial}{\partial \mathbf{q}_i}\sum_{i=1}^{N}\int_0^1 U_{G,i}\, \mathrm{d}s
+\label{eq:gravity}
+\end{equation}
+
+where $U_{G,i} = m_i \mathbf{g}^T \mathbf{p}(\mathbf{q})$ is the gravitational potential energy of segment $i$, and $\mathbf{g} = [g_x, g_y, g_z]^T$ is the gravity vector expressed in the base frame.
+
+The complete dynamic model of Eq.~\eqref{eq:dynamics}, together with the kinematic relations of section ~\ref{sec:kinematics}, provides the analytical foundation upon which the data-driven compensation module used in this work is built, in order to account for the residual non-linearities, such as hysteresis or tendon frictions, that the PCC-based dynamic approximation are not able to capture.
+
+\subsection{Dynamic coefficients estimation}
+\label{sec:coef_estimation}
+<<ADD TEXT>>
